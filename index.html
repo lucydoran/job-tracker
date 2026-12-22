@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Job application tracker</title>
+<meta name="claude:search" content="A job application tracker. Add companies, roles, stages and deadlines, then see response and interview rates. A simple list-based dashboard, also useful as an internship tracker.">
+<style>
+:root{color-scheme:light;--bg:#f3f6f8;--card:#fff;--ink:#14283a;--mute:#546779;--line:#cfdae3;--accent:#175fc7;--on:#fff;box-sizing:border-box;padding:env(safe-area-inset-top,0) 0 env(safe-area-inset-bottom,0)}
+@media(prefers-color-scheme:dark){:root:not([data-theme=light]){color-scheme:dark;--bg:#0f1b26;--card:#172737;--ink:#e8f0f6;--mute:#9db1c2;--line:#2d4357;--accent:#79b0ff;--on:#08131e}}
+:root[data-theme=dark]{color-scheme:dark;--bg:#0f1b26;--card:#172737;--ink:#e8f0f6;--mute:#9db1c2;--line:#2d4357;--accent:#79b0ff;--on:#08131e}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 system-ui,sans-serif}
+main{max-width:52rem;margin:auto;padding:1.5rem 1rem}
+h1{margin:0 0 1rem}
+.stats{display:flex;gap:2rem;flex-wrap:wrap;margin-bottom:1.25rem;color:var(--mute)}
+.stats b{display:block;font-size:1.8rem;color:var(--ink)}
+form{display:grid;grid-template-columns:repeat(auto-fit,minmax(10rem,1fr));gap:.6rem}
+label{font-size:.85rem;color:var(--mute)}
+input,select,button{font:inherit;width:100%;padding:.5rem;border:1px solid var(--line);border-radius:6px;background:var(--card);color:var(--ink)}
+button{cursor:pointer;width:auto}
+.add{background:var(--accent);color:var(--on);border:0;align-self:end}
+li{display:grid;grid-template-columns:1fr auto auto;gap:.6rem;align-items:center;background:var(--card);border-bottom:1px solid var(--line);padding:.75rem}
+li select{width:auto}
+li div{overflow-wrap:anywhere}
+small{display:block;color:var(--mute)}
+ul{list-style:none;padding:0}
+</style>
+</head>
+<body>
+<main>
+<h1>Job application tracker</h1>
+<div class="stats" id="stats"></div>
+<form id="f">
+<label>Company<input name="company" required></label>
+<label>Role<input name="role" required></label>
+<label>Stage<select name="stage" id="stage"></select></label>
+<label>Deadline or next step<input type="date" name="date"></label>
+<button class="add">Add application</button>
+</form>
+<ul id="list"></ul>
+</main>
+<script>
+const stages=["Saved","Applied","Interview","Offer","Rejected"],$=id=>document.getElementById(id);
+let jobs=[];
+try{jobs=JSON.parse(localStorage.getItem("jobs"))||[]}catch(e){}
+const opts=s=>stages.map(x=>`<option${x===s?" selected":""}>${x}</option>`).join("");
+const esc=s=>String(s).replace(/[&<>"]/g,c=>`&#${c.charCodeAt(0)};`);
+function save(){try{localStorage.setItem("jobs",JSON.stringify(jobs))}catch(e){}render()}
+function render(){
+ const sent=jobs.filter(j=>j.stage!=="Saved");
+ const pct=fn=>sent.length?Math.round(100*sent.filter(fn).length/sent.length)+"%":"0%";
+ $("stats").innerHTML=`<span><b>${sent.length}</b>applied</span><span><b>${pct(j=>j.stage!=="Applied")}</b>response rate</span><span><b>${pct(j=>j.interviewed)}</b>interview rate</span>`;
+ $("list").innerHTML=jobs.length?jobs.map((j,i)=>[j,i]).sort((a,b)=>(a[0].date||"9").localeCompare(b[0].date||"9")).map(([j,i])=>`<li><div><strong>${esc(j.company)}</strong><small>${esc(j.role)}${j.date?", "+esc(j.date):""}</small></div><select aria-label="Stage" data-i="${i}">${opts(j.stage)}</select><button data-d="${i}" aria-label="Delete">✕</button></li>`).join(""):"<p>No applications yet. Add your first one above.</p>";
+}
+const mark=j=>{if(j.stage==="Interview"||j.stage==="Offer")j.interviewed=true};
+$("stage").innerHTML=opts("Applied");
+$("f").onsubmit=e=>{e.preventDefault();const j=Object.fromEntries(new FormData(e.target));mark(j);jobs.push(j);e.target.reset();save()};
+$("list").onchange=e=>{const j=jobs[e.target.dataset.i];j.stage=e.target.value;mark(j);save()};
+$("list").onclick=e=>{const i=e.target.dataset.d;if(i===undefined)return;if(e.target.textContent==="✕"){e.target.textContent="Delete?";return}jobs.splice(i,1);save()};
+render();
+</script>
+</body>
+</html>
